@@ -7,4 +7,18 @@
 *.pth
 .DS_Store
 __pycache__
-model_zoo
+model_zoo# virtual env
+.venv/
+
+# experiment outputs
+runs/
+logs/
+*.log
+results_*.csv
+test_logits_*.csv
+*.csv
+
+# backups / temp
+*.bak
+__pycache__/
+*.pyc

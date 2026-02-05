@@ -6,14 +6,17 @@ from models.mnasnet import mnasnet as _mnasnet
 from models.regnet import regnetx_600m as _regnetx_600m
 from models.regnet import regnetx_3200m as _regnetx_3200m
 import torch
+import os
 dependencies = ['torch']
+CKPT_DIR = os.environ.get("CKPT_DIR", os.path.join(os.path.dirname(__file__), "pretrained"))
+
 model_path = {
-    'resnet18': '/home/alz07xz/project/PD-Quant/pretrain/resnet18_imagenet.pth.tar',
-    'resnet50': '/home/alz07xz/project/cluster/kmeans/resnet50/clustering/resnet50_imagenet.pth.tar',
-    'mbv2': '/home/alz07xz/project/cluster/kmeans/resnet50/clustering/mobilenetv2.pth.tar',
-    'reg600m': '/home/alz07xz/project/cluster/kmeans/resnet50/clustering/regnet_600m.pth.tar',
-    'reg3200m': '/home/alz07xz/project/cluster/kmeans/resnet50/clustering/regnet_3200m.pth.tar',
-    'mnasnet': '/home/alz07xz/project/cluster/kmeans/resnet50/clustering/mnasnet.pth.tar',
+    "resnet18": os.path.join(CKPT_DIR, "resnet18_imagenet.pth.tar"),
+    "resnet50": os.path.join(CKPT_DIR, "resnet50_imagenet.pth.tar"),
+    "mbv2": os.path.join(CKPT_DIR, "mobilenetv2.pth.tar"),
+    "reg600m": os.path.join(CKPT_DIR, "regnet_600m.pth.tar"),
+    "reg3200m": os.path.join(CKPT_DIR, "regnet_3200m.pth.tar"),
+    "mnasnet": os.path.join(CKPT_DIR, "mnasnet.pth.tar"),
 }
 
 

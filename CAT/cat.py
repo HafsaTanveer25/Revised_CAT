@@ -75,6 +75,7 @@ class CAT:
                 random_state=kwargs.get('random_state', 42),
                 n_init=kwargs.get('n_init', 1),
                 max_iter=kwargs.get('max_iter', 100),
+                reg_covar=kwargs.get("reg_covar", 1e-3),
                 covariance_type=kwargs.get('covariance_type', 'full')
             )
         elif algorithm == ClusteringAlgorithm.DBSCAN:
@@ -258,7 +259,13 @@ class CAT:
         
         algo_name = algorithm.value
         print(f"[CAT] Building cluster-affine model: algorithm={algo_name}, num_clusters={num_clusters}, pca_dim={pca_dim}.")
-        
+        # Safety: SpectralClustering requires n_clusters >= 2
+        if algorithm == ClusteringAlgorithm.SPECTRAL and num_clusters < 2:
+             print("[CAT] Spectral requires num_clusters >= 2. Falling back to KMeans (K=2).")
+             algorithm = ClusteringAlgorithm.KMEANS
+             algo_name = algorithm.value
+             num_clusters = 2
+
         # Optional PCA for clustering only
         pca: Optional[PCA] = None
         if pca_dim is not None and pca_dim < all_q.shape[1]:
@@ -268,6 +275,9 @@ class CAT:
             print(f"[CAT] PCA complete. Reduced dim: {q_features.shape[1]}")
         else:
             q_features = all_q.detach().cpu().numpy()
+        if algorithm == ClusteringAlgorithm.GMM:
+            q_features = q_features.astype(np.float64, copy=False)
+
 
         # Create and fit clustering model
         cluster_model = self._create_cluster_model(
@@ -276,7 +286,34 @@ class CAT:
             random_state=42,
             **clustering_kwargs
         )
-        cluster_ids = self._fit_predict_cluster(cluster_model, q_features, algorithm)
+        try:
+            cluster_ids = self._fit_predict_cluster(cluster_model, q_features, algorithm)
+        except Exception as e:
+            if algorithm == ClusteringAlgorithm.GMM:
+                print(f"[CAT] GMM failed ({type(e).__name__}: {e}). Retrying with diag covariance + reg_covar=1e-2.")
+                cluster_model = self._create_cluster_model(
+                    algorithm=algorithm,
+                    num_clusters=num_clusters,
+                    random_state=42,
+                    covariance_type="diag",
+                    reg_covar=1e-2,
+        )
+                cluster_ids = self._fit_predict_cluster(cluster_model, q_features, algorithm)
+
+            elif algorithm == ClusteringAlgorithm.SPECTRAL:
+                print(f"[CAT] Spectral failed ({type(e).__name__}: {e}). Falling back to KMeans.")
+                algorithm = ClusteringAlgorithm.KMEANS
+                algo_name = algorithm.value
+                num_clusters = max(num_clusters, 2)
+                cluster_model = self._create_cluster_model(
+                    algorithm=algorithm,
+                    num_clusters=num_clusters,
+                    random_state=42,
+        )
+                cluster_ids = self._fit_predict_cluster(cluster_model, q_features, algorithm)
+            else:
+                raise
+
         
         # Get actual number of clusters (important for DBSCAN which may have fewer)
         actual_num_clusters = self._get_num_clusters(cluster_model, cluster_ids, algorithm)
